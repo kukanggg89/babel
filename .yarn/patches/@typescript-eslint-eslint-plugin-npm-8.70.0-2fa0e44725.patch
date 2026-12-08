@@ -1,7 +1,52 @@
+diff --git a/dist/rules/no-misused-promises.js b/dist/rules/no-misused-promises.js
+index 49b1b3eeda425b5f87bfffed0bc3ab4da8efc3eb..7813d8397854feed9a28b0f024d18a475efc328b 100644
+--- a/dist/rules/no-misused-promises.js
++++ b/dist/rules/no-misused-promises.js
+@@ -341,17 +341,16 @@ exports.default = (0, util_1.createRule)({
+                 isPromiseFinallyMethod(node)) {
+                 return;
+             }
+-            const tsNode = services.esTreeNodeToTSNodeMap.get(node);
+-            const voidArgs = voidFunctionArguments(checker, tsNode);
+-            if (voidArgs.size === 0) {
++            // Finding the void-returning parameters needs the resolved signature
++            // of the call, which is much slower than getting the argument types.
++            const thenableArgs = node.arguments.filter(argument => returnsThenable(checker, services.esTreeNodeToTSNodeMap.get(argument)));
++            if (thenableArgs.length === 0) {
+                 return;
+             }
+-            for (const [index, argument] of node.arguments.entries()) {
+-                if (!voidArgs.has(index)) {
+-                    continue;
+-                }
+-                const tsNode = services.esTreeNodeToTSNodeMap.get(argument);
+-                if (returnsThenable(checker, tsNode)) {
++            const tsNode = services.esTreeNodeToTSNodeMap.get(node);
++            const voidArgs = voidFunctionArguments(checker, tsNode);
++            for (const argument of thenableArgs) {
++                if (voidArgs.has(node.arguments.indexOf(argument))) {
+                     context.report({
+                         node: argument,
+                         messageId: 'voidReturnArgument',
 diff --git a/dist/rules/no-unnecessary-type-assertion.js b/dist/rules/no-unnecessary-type-assertion.js
-index 98f6d72d333a54e9ce5311288bad020dc1b8f73d..fface39bab5c0d751dd8854339d8d962d1dd719b 100644
+index 98f6d72d333a54e9ce5311288bad020dc1b8f73d..a9a3f6ae7f7abbde875f4e9b6ca89afe2f4dec11 100644
 --- a/dist/rules/no-unnecessary-type-assertion.js
 +++ b/dist/rules/no-unnecessary-type-assertion.js
+@@ -208,11 +208,11 @@ exports.default = (0, util_1.createRule)({
+                 }
+                 return false;
+             }
+-            if (!hasSameProperties(uncast, cast) ||
+-                !haveSameTypeArguments(uncast, cast)) {
++            if (!haveSameTypeArguments(uncast, cast) ||
++                !areMutuallyAssignable(uncast, cast)) {
+                 return false;
+             }
+-            return areMutuallyAssignable(uncast, cast);
++            return hasSameProperties(uncast, cast);
+         }
+         function isTypeLiteral(type) {
+             return type.isLiteral() || tsutils.isBooleanLiteralType(type);
 @@ -680,10 +680,10 @@ exports.default = (0, util_1.createRule)({
                          !containsAny(uncastType) &&
                          anyInvolvedInContextualCheck &&
