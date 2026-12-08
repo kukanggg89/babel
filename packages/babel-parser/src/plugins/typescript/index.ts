@@ -1642,7 +1642,9 @@ export default (superClass: ClassWithMixin<typeof Parser, IJSXParserMixin>) =>
 
     tsParseTypeOperatorOrHigher(): N.TSType {
       const isTypeOperator =
-        tokenIsTSTypeOperator(this.state.type) && !this.state.containsEsc;
+        tokenIsTSTypeOperator(this.state.type) &&
+        !this.state.containsEsc &&
+        this.lookaheadCharCode() !== charCodes.dot;
       return isTypeOperator
         ? this.tsParseTypeOperator()
         : this.isContextual(tt._infer)
